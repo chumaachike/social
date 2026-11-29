@@ -5,6 +5,7 @@ import (
 
 	"github.com/chumaachike/social/internal/db"
 	"github.com/chumaachike/social/internal/env"
+	"github.com/chumaachike/social/internal/mailer"
 	"github.com/chumaachike/social/internal/repository"
 	"go.uber.org/zap"
 )
@@ -20,11 +21,16 @@ const version = "0.0.1"
 // @description	Enter "Bearer" followed by your JWT token.
 func main() {
 	cfg := config{
-		addr:   env.GetString("ADDR", ":8080"),
-		apiURL: env.GetString("EXTERNAL_URL", "localhost:8080"),
-		env:    "development",
+		addr:        env.GetString("ADDR", ":8080"),
+		apiURL:      env.GetString("EXTERNAL_URL", "localhost:8080"),
+		frontendURL: env.GetString("FRONTEND_URL", "http://localhost:4000"),
+		env:         env.GetString("ENV", "development"),
 		mail: mailConfig{
-			exp: time.Hour * 24 * 3,
+			exp:       time.Hour * 24 * 3,
+			fromEmail: env.GetString("FROM_EMAIL", ""),
+			sendGrid: sendGridConfig{
+				apiKey: env.GetString("SENDGRID_API_KEY", ""),
+			},
 		},
 
 		db: dbConfig{
@@ -50,10 +56,13 @@ func main() {
 
 	repo := repository.NewRepository(db)
 
+	mailer := mailer.NewSendGrid(cfg.mail.sendGrid.apiKey, cfg.mail.fromEmail)
+
 	app := &application{
 		config:     cfg,
 		repository: repo,
 		logger:     logger,
+		mailer:     mailer,
 	}
 
 	mux := app.mount()

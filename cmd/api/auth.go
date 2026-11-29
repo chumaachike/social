@@ -3,8 +3,10 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 
+	"github.com/chumaachike/social/internal/mailer"
 	"github.com/chumaachike/social/internal/repository"
 	"github.com/google/uuid"
 )
@@ -75,6 +77,29 @@ func (app *application) registerUserHandler(w http.ResponseWriter, r *http.Reque
 	createdUser := UserWithToken{
 		User:  user,
 		Token: plainToken,
+	}
+	activationURL := fmt.Sprintf("%s/confirm/%s", app.config.frontendURL, plainToken)
+
+	// send mail
+	isProdEnv := app.config.env == "production"
+	vars := struct {
+		username      string
+		ActivationURL string
+	}{
+		username:      user.Username,
+		ActivationURL: activationURL,
+	}
+	err := app.mailer.Send(mailer.UserWelcomeTemplate, user.Username, user.Email, vars, !isProdEnv)
+	if err != nil {
+		app.logger.Error("error sending welcome email", "error", err)
+
+		//rollback user creation if email fails  (SAGA pattern)
+		if err := app.repository.User.DeleteUserAndInvite(ctx, user.ID); err != nil {
+			app.logger.Errorw("error deleting user", "error", err)
+		}
+
+		app.internalServerError(w, r, err)
+		return
 	}
 
 	if err := app.jsonResponse(w, http.StatusCreated, createdUser); err != nil {

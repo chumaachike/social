@@ -29,6 +29,7 @@ type Repository struct {
 		GetUser(context.Context, int64) (User, error)
 		CreateAndInvite(context.Context, *User, string, time.Duration) error
 		Activate(context.Context, string) error
+		DeleteUserAndInvite(context.Context, int64) error
 	}
 	Comment interface {
 		GetByPostID(context.Context, int64) ([]Comment, error)

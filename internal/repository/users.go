@@ -104,6 +104,19 @@ func (r *UserRepository) CreateAndInvite(ctx context.Context, user *User, token 
 	})
 }
 
+func (r *UserRepository) DeleteUserAndInvite(ctx context.Context, userID int64) error {
+	return withTx(r.db, ctx, func(tx *sql.Tx) error {
+		if err := r.delete(ctx, tx, userID); err != nil {
+			return err
+		}
+
+		if err := r.deleteUserInvitations(ctx, tx, userID); err != nil {
+			return err
+		}
+		return nil
+	})
+}
+
 func (r *UserRepository) Activate(ctx context.Context, token string) error {
 	return withTx(r.db, ctx, func(tx *sql.Tx) error {
 		//1. find the user that this token belogs to
@@ -192,6 +205,19 @@ func (r *UserRepository) deleteUserInvitations(ctx context.Context, tx *sql.Tx, 
 	ctx, cancel := context.WithTimeout(ctx, QueryTimeoutDuration)
 	defer cancel()
 	_, err := tx.ExecContext(ctx, query, userID)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func (r *UserRepository) delete(ctx context.Context, tx *sql.Tx, id int64) error {
+	query := `DELETE FROM users WHERE id = $1`
+
+	ctx, cancel := context.WithTimeout(ctx, QueryTimeoutDuration)
+	defer cancel()
+
+	_, err := tx.ExecContext(ctx, query, id)
 	if err != nil {
 		return err
 	}

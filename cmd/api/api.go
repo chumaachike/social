@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/chumaachike/social/docs"
+	"github.com/chumaachike/social/internal/mailer"
 	"github.com/chumaachike/social/internal/repository"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -16,18 +17,26 @@ type application struct {
 	config     config
 	repository repository.Repository
 	logger     *zap.SugaredLogger
+	mailer     mailer.Client
 }
 
 type config struct {
-	addr   string
-	db     dbConfig
-	env    string
-	apiURL string
-	mail   mailConfig
+	addr        string
+	db          dbConfig
+	env         string
+	apiURL      string
+	mail        mailConfig
+	frontendURL string
 }
 
 type mailConfig struct {
-	exp time.Duration
+	exp       time.Duration
+	sendGrid  sendGridConfig
+	fromEmail string
+}
+
+type sendGridConfig struct {
+	apiKey string
 }
 
 type dbConfig struct {
