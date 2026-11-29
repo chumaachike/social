@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -17,9 +18,16 @@ type RegisterUserPayload struct {
 	Password string `json:"password" validate:"required,min=8,max=72"`
 }
 
-type UserWithToken struct {
-	*repository.User
-	Token string `json:"token"`
+type RegisterUserResponse struct {
+	ID       int64  `json:"id"`
+	Username string `json:"username"`
+	Email    string `json:"email"`
+	Message  string `json:"message"`
+}
+
+type UserWelcomeEmailData struct {
+	Username      string
+	ActivationURL string
 }
 
 // registerUserHandler godoc
@@ -34,8 +42,10 @@ type UserWithToken struct {
 //	@Failure		400		{object}	error
 //	@Failure		500		{object}	error
 //	@Router			/authentication/user [post]
+
 func (app *application) registerUserHandler(w http.ResponseWriter, r *http.Request) {
 	var payload RegisterUserPayload
+
 	if err := readJSON(w, r, &payload); err != nil {
 		app.badRequestResponse(w, r, err)
 		return
@@ -55,55 +65,69 @@ func (app *application) registerUserHandler(w http.ResponseWriter, r *http.Reque
 		app.internalServerError(w, r, err)
 		return
 	}
+
 	ctx := r.Context()
 
-	plainToken := uuid.New().String()
+	// Generate activation token.
+	token := uuid.NewString()
 
-	// store
-	hash := sha256.Sum256([]byte(plainToken))
+	hash := sha256.Sum256([]byte(token))
 	hashedToken := hex.EncodeToString(hash[:])
 
+	// Store the user and hashed invitation.
 	if err := app.repository.User.CreateAndInvite(ctx, user, hashedToken, app.config.mail.exp); err != nil {
-		switch err {
-		case repository.ErrDuplicateEmail:
+		switch {
+		case errors.Is(err, repository.ErrDuplicateEmail):
 			app.badRequestResponse(w, r, err)
-		case repository.ErrDuplicateUsername:
+
+		case errors.Is(err, repository.ErrDuplicateUsername):
 			app.badRequestResponse(w, r, err)
+
 		default:
 			app.internalServerError(w, r, err)
 		}
+
 		return
 	}
-	createdUser := UserWithToken{
-		User:  user,
-		Token: plainToken,
-	}
-	activationURL := fmt.Sprintf("%s/confirm/%s", app.config.frontendURL, plainToken)
 
-	// send mail
-	isProdEnv := app.config.env == "production"
-	vars := struct {
-		username      string
-		ActivationURL string
-	}{
-		username:      user.Username,
+	// Construct activation URL.
+	activationURL := fmt.Sprintf("%s/activate/%s", app.config.frontendURL, token)
+
+	emailData := UserWelcomeEmailData{
+		Username:      user.Username,
 		ActivationURL: activationURL,
 	}
-	err := app.mailer.Send(mailer.UserWelcomeTemplate, user.Username, user.Email, vars, !isProdEnv)
+
+	isSandbox := app.config.env != "production"
+
+	// Send activation email.
+	err := app.mailer.Send(
+		mailer.UserWelcomeTemplate,
+		user.Username,
+		user.Email,
+		emailData,
+		isSandbox,
+	)
+
 	if err != nil {
-		app.logger.Error("error sending welcome email", "error", err)
+		app.logger.Errorw("error sending welcome email", "error", err, "userID", user.ID)
 
-		//rollback user creation if email fails  (SAGA pattern)
-		if err := app.repository.User.DeleteUserAndInvite(ctx, user.ID); err != nil {
-			app.logger.Errorw("error deleting user", "error", err)
+		// Compensating transaction.
+		if deleteErr := app.repository.User.DeleteUserAndInvite(ctx, user.ID); deleteErr != nil {
+			app.logger.Errorw("error deleting user", "error", deleteErr, "userID", user.ID)
 		}
-
 		app.internalServerError(w, r, err)
 		return
+	}
+
+	createdUser := RegisterUserResponse{
+		ID:       user.ID,
+		Username: user.Username,
+		Email:    user.Email,
+		Message:  "Please check your email to activate your account.",
 	}
 
 	if err := app.jsonResponse(w, http.StatusCreated, createdUser); err != nil {
 		app.internalServerError(w, r, err)
 	}
-
 }

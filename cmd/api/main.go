@@ -19,6 +19,7 @@ const version = "0.0.1"
 // @in				header
 // @name			Authorization
 // @description	Enter "Bearer" followed by your JWT token.
+// @schemes		http
 func main() {
 	cfg := config{
 		addr:        env.GetString("ADDR", ":8080"),
@@ -26,10 +27,11 @@ func main() {
 		frontendURL: env.GetString("FRONTEND_URL", "http://localhost:4000"),
 		env:         env.GetString("ENV", "development"),
 		mail: mailConfig{
-			exp:       time.Hour * 24 * 3,
-			fromEmail: env.GetString("FROM_EMAIL", ""),
-			sendGrid: sendGridConfig{
-				apiKey: env.GetString("SENDGRID_API_KEY", ""),
+			exp:          time.Hour * 24 * 3,
+			fromEmail:    env.GetString("FROM_EMAIL", ""),
+			sandboxEmail: env.GetString("SANDBOX_EMAIL", ""),
+			resend: resendConfig{
+				apiKey: env.GetString("RESEND_API_KEY", ""),
 			},
 		},
 
@@ -56,13 +58,25 @@ func main() {
 
 	repo := repository.NewRepository(db)
 
-	mailer := mailer.NewSendGrid(cfg.mail.sendGrid.apiKey, cfg.mail.fromEmail)
+	if cfg.mail.resend.apiKey == "" {
+		logger.Fatal("RESEND_API_KEY is required")
+	}
+
+	if cfg.env != "production" && cfg.mail.sandboxEmail == "" {
+		logger.Fatal("SANDBOX_EMAIL is required in development")
+	}
+
+	if cfg.env == "production" && cfg.mail.fromEmail == "" {
+		logger.Fatal("FROM_EMAIL is required in production")
+	}
+
+	mailClient := mailer.NewResendMailer(cfg.mail.resend.apiKey, cfg.mail.fromEmail, cfg.mail.sandboxEmail)
 
 	app := &application{
 		config:     cfg,
 		repository: repo,
 		logger:     logger,
-		mailer:     mailer,
+		mailer:     mailClient,
 	}
 
 	mux := app.mount()

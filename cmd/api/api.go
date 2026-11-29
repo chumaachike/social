@@ -30,12 +30,13 @@ type config struct {
 }
 
 type mailConfig struct {
-	exp       time.Duration
-	sendGrid  sendGridConfig
-	fromEmail string
+	exp          time.Duration
+	resend       resendConfig
+	fromEmail    string
+	sandboxEmail string
 }
 
-type sendGridConfig struct {
+type resendConfig struct {
 	apiKey string
 }
 
@@ -98,6 +99,7 @@ func (app *application) run(mux http.Handler) error {
 	docs.SwaggerInfo.Version = version
 	docs.SwaggerInfo.Host = app.config.apiURL
 	docs.SwaggerInfo.BasePath = "/v1"
+	docs.SwaggerInfo.Schemes = []string{"http"}
 	srv := &http.Server{
 		Addr:         app.config.addr,
 		Handler:      mux,
