@@ -75,7 +75,7 @@ func (m *ResendMailer) Send(templateFile, username, email string, data any, isSa
 	// Send email with retries.
 	var lastErr error
 
-	for i := 0; i < maxRetries; i++ {
+	for i := range maxRetries {
 		_, lastErr = m.client.Emails.Send(params)
 
 		if lastErr == nil {

@@ -32,3 +32,9 @@ func (app *application) unauthorizedResponse(w http.ResponseWriter, r *http.Requ
 	app.logger.Errorf("unauthorized response", "method", r.Method, "path", r.URL.Path, err.Error())
 	writeJSON(w, http.StatusUnauthorized, err.Error())
 }
+
+func (app *application) unauthorizedBasicResponse(w http.ResponseWriter, r *http.Request, err error) {
+	app.logger.Errorf("unauthorized basic response", "method", r.Method, "path", r.URL.Path, err.Error())
+	w.Header().Set("WWW-Authenticate", `Basic realm="restricted", charset="UTF-8"`)
+	writeJSON(w, http.StatusUnauthorized, err.Error())
+}
