@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -37,6 +38,7 @@ const postCtxKey contextKey = "post"
 //	@Accept			json
 //	@Produce		json
 //	@Param			payload	body		CreatePostPayload	true	"Post payload"
+//	@Security		ApiKeyAuth
 //	@Success		201		{object}	repository.Post
 //	@Failure		400		{object}	ErrorResponse
 //	@Failure		500		{object}	ErrorResponse
@@ -53,11 +55,16 @@ func (app *application) createPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	user, ok := getAuthenticatedUserFromContext(r)
+	if !ok {
+		app.unauthorizedResponse(w, r, fmt.Errorf("you are not authorized to create post"))
+	}
+
 	post := &repository.Post{
 		Title:   payload.Title,
 		Content: payload.Content,
 		Tags:    payload.Tags,
-		UserID:  1,
+		UserID:  user.ID,
 	}
 	ctx := r.Context()
 
@@ -79,6 +86,7 @@ func (app *application) createPost(w http.ResponseWriter, r *http.Request) {
 //	@Tags			posts
 //	@Produce		json
 //	@Param			postID	path		int	true	"Post ID"
+//	@Security		ApiKeyAuth
 //	@Success		200		{object}	repository.Post
 //	@Failure		400		{object}	ErrorResponse
 //	@Failure		404		{object}	ErrorResponse
@@ -111,6 +119,7 @@ func (app *application) getPost(w http.ResponseWriter, r *http.Request) {
 //	@Description	Deletes a post by ID
 //	@Tags			posts
 //	@Param			postID	path	int	true	"Post ID"
+//	@Security		ApiKeyAuth
 //	@Success		204		"Post deleted"
 //	@Failure		400		{object}	ErrorResponse
 //	@Failure		404		{object}	ErrorResponse
@@ -146,6 +155,7 @@ func (app *application) deletePost(w http.ResponseWriter, r *http.Request) {
 //	@Produce		json
 //	@Param			postID	path		int					true	"Post ID"
 //	@Param			payload	body		UpdatePostPayload	true	"Update post payload"
+//	@Security		ApiKeyAuth
 //	@Success		200		{object}	repository.Post
 //	@Failure		400		{object}	ErrorResponse
 //	@Failure		404		{object}	ErrorResponse

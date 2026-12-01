@@ -13,14 +13,20 @@ import (
 
 const version = "0.0.1"
 
-// @title			Social API
-// @version		0.0.1
-// @description	API for a social networking application.
-// @BasePath		/v1
-// @in				header
-// @name			Authorization
-// @description	Enter "Bearer" followed by your JWT token.
-// @schemes		http
+// @title						Social API
+// @version					0.0.1
+// @description				API for a social networking application.
+//
+// @contact.name				Chuma Achike
+// @contact.url				http://www.chumaachike.io/support
+// @contact.email				edwardachike@gmail.com
+//
+// @BasePath					/v1
+//
+// @securityDefinitions.apikey	ApiKeyAuth
+// @in							header
+// @name						Authorization
+// @description				Enter Bearer followed by a space and your JWT token.
 func main() {
 	cfg := config{
 		addr:        env.GetString("ADDR", ":8080"),

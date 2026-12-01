@@ -29,7 +29,7 @@ func (app *application) conflictResponse(w http.ResponseWriter, r *http.Request,
 }
 
 func (app *application) unauthorizedResponse(w http.ResponseWriter, r *http.Request, err error) {
-	app.logger.Errorf("unauthorized response", "method", r.Method, "path", r.URL.Path, err.Error())
+	app.logger.Errorf("unauthorized response", "method", r.Method, "path", r.URL.Path, "error", err.Error())
 	writeJSON(w, http.StatusUnauthorized, err.Error())
 }
 

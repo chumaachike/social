@@ -77,13 +77,14 @@ func (app *application) mount() http.Handler {
 	r.Use(middleware.Timeout(time.Minute))
 
 	r.Route("/v1", func(r chi.Router) {
-		r.With(app.BasicAuthMiddleWare()).Get("/health", app.healthCheckHandler)
+		r.With(app.BasicAuthMiddleware()).Get("/health", app.healthCheckHandler)
 
 		r.Get("/swagger/*", httpSwagger.Handler(
 			httpSwagger.URL("/v1/swagger/doc.json"),
 		))
 
 		r.Route("/posts", func(r chi.Router) {
+			r.Use(app.AuthTokenMiddleware)
 			r.Post("/", app.createPost)
 			r.Route("/{postID}", func(r chi.Router) {
 				r.Use(app.postContextMiddleware) //allow routes under /postID to use postID context
@@ -96,11 +97,13 @@ func (app *application) mount() http.Handler {
 			r.Put("/activate/{token}", app.activateUserHandler)
 			r.Route("/{userID}", func(r chi.Router) {
 				r.Use(app.userContextMiddleware)
+				r.Use(app.AuthTokenMiddleware)
 				r.Get("/", app.getUser)
 				r.Put("/follow", app.followUser)
 				r.Put("/unfollow", app.unfollowUser)
 			})
 			r.Group(func(r chi.Router) {
+				r.Use(app.AuthTokenMiddleware)
 				r.Get("/feed", app.getUserFeed)
 			})
 		})

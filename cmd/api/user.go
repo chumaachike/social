@@ -55,6 +55,7 @@ func (app *application) activateUserHandler(w http.ResponseWriter, r *http.Reque
 //	@Tags			users
 //	@Produce		json
 //	@Param			userID	path		int	true	"User ID"
+//	@Security		ApiKeyAuth
 //	@Success		200		{object}	repository.User
 //	@Failure		400		{object}	ErrorResponse
 //	@Failure		401		{object}	ErrorResponse
@@ -83,6 +84,7 @@ func (app *application) getUser(w http.ResponseWriter, r *http.Request) {
 //	@Tags			users
 //	@Accept			json
 //	@Produce		json
+//	@Security		ApiKeyAuth
 //	@Param			payload	body	FollowUser	true	"User to follow"
 //	@Success		204		"No Content"
 //	@Failure		400		{object}	ErrorResponse
@@ -148,6 +150,7 @@ type FollowUser struct {
 //	@Accept			json
 //	@Produce		json
 //	@Param			payload	body	FollowUser	true	"User to unfollow"
+//	@Security		ApiKeyAuth
 //	@Success		204		"No Content"
 //	@Failure		400		{object}	ErrorResponse
 //	@Failure		401		{object}	ErrorResponse
