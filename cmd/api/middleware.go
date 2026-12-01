@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/chumaachike/social/internal/repository"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -86,4 +87,38 @@ func (app *application) BasicAuthMiddleware() func(http.Handler) http.Handler {
 
 		})
 	}
+}
+
+func (app *application) checkPostOwnership(role string, next http.HandlerFunc) http.HandlerFunc {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _ := getAuthenticatedUserFromContext(r)
+		post, _ := getPostFromCtx(r)
+
+		if post.UserID == user.ID {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		// role precedence check
+		allowed, err := app.checkRolePrecedence(r.Context(), &user, role)
+		if err != nil {
+			app.internalServerError(w, r, err)
+			return
+		}
+
+		if !allowed {
+			app.forbiddenResponse(w, r, err)
+		}
+
+		next.ServeHTTP(w, r)
+
+	})
+}
+
+func (app *application) checkRolePrecedence(ctx context.Context, user *repository.User, roleName string) (bool, error) {
+	role, err := app.repository.Role.GetByName(ctx, roleName)
+	if err != nil {
+		return false, err
+	}
+	return user.Role.Level >= role.Level, nil
 }

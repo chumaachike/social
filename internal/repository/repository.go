@@ -39,6 +39,9 @@ type Repository struct {
 		Follow(context.Context, int64, int64) error
 		Unfollow(context.Context, int64, int64) error
 	}
+	Role interface {
+		GetByName(context.Context, string) (*Role, error)
+	}
 }
 
 func NewRepository(db *sql.DB) Repository {
@@ -46,7 +49,8 @@ func NewRepository(db *sql.DB) Repository {
 		Post:     &PostRepository{db},
 		User:     &UserRepository{db},
 		Comment:  &CommentRepository{db},
-		Follower: &FollowerStore{db},
+		Follower: &FollowerRepository{db},
+		Role:     &RoleRepository{db},
 	}
 }
 

@@ -20,6 +20,7 @@ type User struct {
 	CreatedAt string   `json:"created_at"`
 	IsActive  bool     `json:"is_active"`
 	RoleID    int64    `json:"role_id"`
+	Role      Role     `json:"role"`
 }
 type password struct {
 	text *string
@@ -71,7 +72,7 @@ func (r *UserRepository) Create(ctx context.Context, tx *sql.Tx, user *User) err
 
 func (r UserRepository) GetUser(ctx context.Context, userID int64) (User, error) {
 	query := `
-		SELECT id, username, email FROM users WHERE id = $1
+		SELECT users.id, username, email, roles.* FROM users JOIN roles ON (users.role_id = role.id) WHERE users.id = $1
 	`
 	var user User
 	if err := r.db.QueryRowContext(
@@ -82,6 +83,10 @@ func (r UserRepository) GetUser(ctx context.Context, userID int64) (User, error)
 		&user.ID,
 		&user.Username,
 		&user.Email,
+		&user.Role.ID,
+		&user.Role.Name,
+		&user.Role.Level,
+		&user.Role.Description,
 	); err != nil {
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
@@ -167,6 +172,18 @@ func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*User, e
 
 }
 
+func (p *password) Matches(password string) (bool, error) {
+	if err := bcrypt.CompareHashAndPassword(p.hash, []byte(password)); err != nil {
+		switch {
+		case errors.Is(err, bcrypt.ErrMismatchedHashAndPassword):
+			return false, nil
+		default:
+			return false, err
+		}
+	}
+	return true, nil
+}
+
 func (r *UserRepository) createUserInvitation(ctx context.Context, tx *sql.Tx, token string, invitationExp time.Duration, userID int64) error {
 	query := `INSERT INTO user_invitations (token, user_id, expiry) VALUES ($1, $2, $3)`
 
@@ -179,18 +196,6 @@ func (r *UserRepository) createUserInvitation(ctx context.Context, tx *sql.Tx, t
 		return err
 	}
 	return nil
-}
-
-func (p *password) Matches(password string) (bool, error) {
-	if err := bcrypt.CompareHashAndPassword(p.hash, []byte(password)); err != nil {
-		switch {
-		case errors.Is(err, bcrypt.ErrMismatchedHashAndPassword):
-			return false, nil
-		default:
-			return false, err
-		}
-	}
-	return true, nil
 }
 
 func (r *UserRepository) findUserFromInvitation(ctx context.Context, tx *sql.Tx, token string) (*User, error) {

@@ -16,11 +16,11 @@ type Follower struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
-type FollowerStore struct {
+type FollowerRepository struct {
 	db *sql.DB
 }
 
-func (s *FollowerStore) Follow(ctx context.Context, followerID, targetUserID int64) error {
+func (s *FollowerRepository) Follow(ctx context.Context, followerID, targetUserID int64) error {
 	query := `
         INSERT INTO followers (user_id, follower_id)  VALUES ($1, $2)
     `
@@ -50,7 +50,7 @@ func (s *FollowerStore) Follow(ctx context.Context, followerID, targetUserID int
 	return nil
 }
 
-func (s *FollowerStore) Unfollow(ctx context.Context, followerID, targetUserID int64) error {
+func (s *FollowerRepository) Unfollow(ctx context.Context, followerID, targetUserID int64) error {
 	query := `
         DELETE FROM followers WHERE user_id = $1 AND follower_id = $2
     `
