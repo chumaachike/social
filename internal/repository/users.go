@@ -19,6 +19,7 @@ type User struct {
 	Password  password `json:"-"`
 	CreatedAt string   `json:"created_at"`
 	IsActive  bool     `json:"is_active"`
+	RoleID    int64    `json:"role_id"`
 }
 type password struct {
 	text *string
@@ -42,7 +43,7 @@ func (p *password) Set(text string) error {
 
 func (r *UserRepository) Create(ctx context.Context, tx *sql.Tx, user *User) error {
 	query := `
-		INSERT INTO users(username, password, email) VALUES ($1, $2, $3) RETURNING id, created_at
+		INSERT INTO users(username, password, email, role_id) VALUES ($1, $2, $3, $4) RETURNING id, created_at
 	`
 	err := r.db.QueryRowContext(
 		ctx,
@@ -50,6 +51,7 @@ func (r *UserRepository) Create(ctx context.Context, tx *sql.Tx, user *User) err
 		user.Username,
 		user.Password.hash,
 		user.Email,
+		user.RoleID,
 	).Scan(
 		&user.ID,
 		&user.CreatedAt,
