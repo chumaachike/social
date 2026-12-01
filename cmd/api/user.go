@@ -54,13 +54,13 @@ func (app *application) activateUserHandler(w http.ResponseWriter, r *http.Reque
 //	@Description	Fetches a user profile by ID
 //	@Tags			users
 //	@Produce		json
-//	@Param			userID	path		int	true	"User ID"
+//	@Param			userID	path	int	true	"User ID"
 //	@Security		ApiKeyAuth
-//	@Success		200		{object}	repository.User
-//	@Failure		400		{object}	ErrorResponse
-//	@Failure		401		{object}	ErrorResponse
-//	@Failure		404		{string}	ErrorResponse
-//	@Failure		500		{object}	ErrorResponse
+//	@Success		200	{object}	repository.User
+//	@Failure		400	{object}	ErrorResponse
+//	@Failure		401	{object}	ErrorResponse
+//	@Failure		404	{string}	ErrorResponse
+//	@Failure		500	{object}	ErrorResponse
 //	@Security		ApiKeyAuth
 //	@Router			/users/{userID} [get]
 func (app *application) getUser(w http.ResponseWriter, r *http.Request) {
@@ -101,26 +101,19 @@ func (app *application) followUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var payload FollowUser
-
-	if err := readJSON(w, r, &payload); err != nil {
-		app.badRequestResponse(w, r, err)
-		return
+	followedUser, ok := getUserFromContext(r)
+	if !ok {
+		app.badRequestResponse(w, r, fmt.Errorf("user not found"))
 	}
 
-	if err := Validate.Struct(payload); err != nil {
-		app.badRequestResponse(w, r, err)
-		return
-	}
-
-	if user.ID == payload.UserID {
+	if user.ID == followedUser.ID {
 		app.badRequestResponse(w, r, fmt.Errorf("you cannot follow yourself"))
 		return
 	}
 
 	ctx := r.Context()
 
-	if err := app.repository.Follower.Follow(ctx, user.ID, payload.UserID); err != nil {
+	if err := app.repository.Follower.Follow(ctx, user.ID, followedUser.ID); err != nil {
 		switch {
 		case errors.Is(err, repository.ErrConflict):
 			app.conflictResponse(w, r, err)
@@ -137,11 +130,6 @@ func (app *application) followUser(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-type FollowUser struct {
-	// ID of the user to follow or unfollow
-	UserID int64 `json:"user_id" validate:"required,gt=0" example:"42"`
-}
-
 // UnfollowUser godoc
 //
 //	@Summary		Unfollow a user
@@ -151,10 +139,10 @@ type FollowUser struct {
 //	@Produce		json
 //	@Param			payload	body	FollowUser	true	"User to unfollow"
 //	@Security		ApiKeyAuth
-//	@Success		204		"No Content"
-//	@Failure		400		{object}	ErrorResponse
-//	@Failure		401		{object}	ErrorResponse
-//	@Failure		500		{object}	ErrorResponse
+//	@Success		204	"No Content"
+//	@Failure		400	{object}	ErrorResponse
+//	@Failure		401	{object}	ErrorResponse
+//	@Failure		500	{object}	ErrorResponse
 //	@Security		ApiKeyAuth
 //	@Router			/users/unfollow [post]
 func (app *application) unfollowUser(w http.ResponseWriter, r *http.Request) {
@@ -163,17 +151,9 @@ func (app *application) unfollowUser(w http.ResponseWriter, r *http.Request) {
 		app.unauthorizedResponse(w, r, fmt.Errorf("authentication required"))
 		return
 	}
-
-	var payload FollowUser
-
-	if err := readJSON(w, r, &payload); err != nil {
-		app.badRequestResponse(w, r, err)
-		return
-	}
-
-	if err := Validate.Struct(payload); err != nil {
-		app.badRequestResponse(w, r, err)
-		return
+	followedUser, ok := getUserFromContext(r)
+	if !ok {
+		app.badRequestResponse(w, r, fmt.Errorf("user not found"))
 	}
 
 	ctx := r.Context()
@@ -181,7 +161,7 @@ func (app *application) unfollowUser(w http.ResponseWriter, r *http.Request) {
 	if err := app.repository.Follower.Unfollow(
 		ctx,
 		user.ID,
-		payload.UserID,
+		followedUser.ID,
 	); err != nil {
 		app.internalServerError(w, r, err)
 		return

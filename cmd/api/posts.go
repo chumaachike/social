@@ -37,11 +37,11 @@ const postCtxKey contextKey = "post"
 //	@Tags			posts
 //	@Accept			json
 //	@Produce		json
-//	@Param			payload	body		CreatePostPayload	true	"Post payload"
+//	@Param			payload	body	CreatePostPayload	true	"Post payload"
 //	@Security		ApiKeyAuth
-//	@Success		201		{object}	repository.Post
-//	@Failure		400		{object}	ErrorResponse
-//	@Failure		500		{object}	ErrorResponse
+//	@Success		201	{object}	repository.Post
+//	@Failure		400	{object}	ErrorResponse
+//	@Failure		500	{object}	ErrorResponse
 //	@Router			/posts [post]
 func (app *application) createPost(w http.ResponseWriter, r *http.Request) {
 	var payload CreatePostPayload
@@ -85,12 +85,12 @@ func (app *application) createPost(w http.ResponseWriter, r *http.Request) {
 //	@Description	Fetches a post by ID along with its comments
 //	@Tags			posts
 //	@Produce		json
-//	@Param			postID	path		int	true	"Post ID"
+//	@Param			postID	path	int	true	"Post ID"
 //	@Security		ApiKeyAuth
-//	@Success		200		{object}	repository.Post
-//	@Failure		400		{object}	ErrorResponse
-//	@Failure		404		{object}	ErrorResponse
-//	@Failure		500		{object}	ErrorResponse
+//	@Success		200	{object}	repository.Post
+//	@Failure		400	{object}	ErrorResponse
+//	@Failure		404	{object}	ErrorResponse
+//	@Failure		500	{object}	ErrorResponse
 //	@Router			/posts/{postID} [get]
 func (app *application) getPost(w http.ResponseWriter, r *http.Request) {
 	post, ok := getPostFromCtx(r)
@@ -120,10 +120,10 @@ func (app *application) getPost(w http.ResponseWriter, r *http.Request) {
 //	@Tags			posts
 //	@Param			postID	path	int	true	"Post ID"
 //	@Security		ApiKeyAuth
-//	@Success		204		"Post deleted"
-//	@Failure		400		{object}	ErrorResponse
-//	@Failure		404		{object}	ErrorResponse
-//	@Failure		500		{object}	ErrorResponse
+//	@Success		204	"Post deleted"
+//	@Failure		400	{object}	ErrorResponse
+//	@Failure		404	{object}	ErrorResponse
+//	@Failure		500	{object}	ErrorResponse
 //	@Router			/posts/{postID} [delete]
 func (app *application) deletePost(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "postID"), 10, 64)
@@ -153,14 +153,14 @@ func (app *application) deletePost(w http.ResponseWriter, r *http.Request) {
 //	@Tags			posts
 //	@Accept			json
 //	@Produce		json
-//	@Param			postID	path		int					true	"Post ID"
-//	@Param			payload	body		UpdatePostPayload	true	"Update post payload"
+//	@Param			postID	path	int					true	"Post ID"
+//	@Param			payload	body	UpdatePostPayload	true	"Update post payload"
 //	@Security		ApiKeyAuth
-//	@Success		200		{object}	repository.Post
-//	@Failure		400		{object}	ErrorResponse
-//	@Failure		404		{object}	ErrorResponse
-//	@Failure		409		{object}	ErrorResponse
-//	@Failure		500		{object}	ErrorResponse
+//	@Success		200	{object}	repository.Post
+//	@Failure		400	{object}	ErrorResponse
+//	@Failure		404	{object}	ErrorResponse
+//	@Failure		409	{object}	ErrorResponse
+//	@Failure		500	{object}	ErrorResponse
 //	@Router			/posts/{postID} [patch]
 func (app *application) updatePost(w http.ResponseWriter, r *http.Request) {
 	post, ok := getPostFromCtx(r)
