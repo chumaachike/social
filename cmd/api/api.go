@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/chumaachike/social/docs"
+	"github.com/chumaachike/social/internal/auth"
 	"github.com/chumaachike/social/internal/mailer"
 	"github.com/chumaachike/social/internal/repository"
 	"github.com/go-chi/chi/v5"
@@ -14,10 +15,11 @@ import (
 )
 
 type application struct {
-	config     config
-	repository repository.Repository
-	logger     *zap.SugaredLogger
-	mailer     mailer.Client
+	config        config
+	repository    repository.Repository
+	logger        *zap.SugaredLogger
+	mailer        mailer.Client
+	authenticator auth.Authenticator
 }
 
 type config struct {
@@ -32,6 +34,13 @@ type config struct {
 
 type authConfig struct {
 	basic basicConfig
+	token tokenConfig
+}
+
+type tokenConfig struct {
+	secret string
+	exp    time.Duration
+	iss    string
 }
 
 type basicConfig struct {
@@ -98,6 +107,7 @@ func (app *application) mount() http.Handler {
 		// Public routes
 		r.Route("/authentication", func(r chi.Router) {
 			r.Post("/user", app.registerUserHandler)
+			r.Post("/token", app.createToken)
 		})
 	})
 

@@ -140,6 +140,31 @@ func (r *UserRepository) Activate(ctx context.Context, token string) error {
 
 }
 
+func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*User, error) {
+	query := `
+		SELECT id, email, username, password FROM users WHERE email = $1 AND is_active = true
+	`
+
+	var user User
+	err := r.db.QueryRowContext(ctx, query, email).Scan(
+		&user.ID,
+		&user.Email,
+		&user.Username,
+		&user.Password.hash,
+	)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			return nil, ErrNotFound
+		default:
+			return nil, err
+		}
+	}
+	return &user, nil
+
+}
+
 func (r *UserRepository) createUserInvitation(ctx context.Context, tx *sql.Tx, token string, invitationExp time.Duration, userID int64) error {
 	query := `INSERT INTO user_invitations (token, user_id, expiry) VALUES ($1, $2, $3)`
 
@@ -152,6 +177,18 @@ func (r *UserRepository) createUserInvitation(ctx context.Context, tx *sql.Tx, t
 		return err
 	}
 	return nil
+}
+
+func (p *password) Matches(password string) (bool, error) {
+	if err := bcrypt.CompareHashAndPassword(p.hash, []byte(password)); err != nil {
+		switch {
+		case errors.Is(err, bcrypt.ErrMismatchedHashAndPassword):
+			return false, nil
+		default:
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 func (r *UserRepository) findUserFromInvitation(ctx context.Context, tx *sql.Tx, token string) (*User, error) {

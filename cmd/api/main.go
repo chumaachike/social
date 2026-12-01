@@ -3,6 +3,7 @@ package main
 import (
 	"time"
 
+	"github.com/chumaachike/social/internal/auth"
 	"github.com/chumaachike/social/internal/db"
 	"github.com/chumaachike/social/internal/env"
 	"github.com/chumaachike/social/internal/mailer"
@@ -39,6 +40,11 @@ func main() {
 				user:     env.GetString("AUTH_BASIC_USER", "admin"),
 				password: env.GetString("AUTH_BASIC_PASSWORD", "admin"),
 			},
+			token: tokenConfig{
+				secret: env.GetString("AUTH_TOKEN_SECRET", "example"),
+				exp:    time.Hour * 24 * 3,
+				iss:    "my_app",
+			},
 		},
 
 		db: dbConfig{
@@ -64,6 +70,8 @@ func main() {
 
 	repo := repository.NewRepository(db)
 
+	jwtAuthenticator := auth.NewJWTAuthenticator(cfg.auth.token.secret, cfg.auth.token.iss, cfg.auth.token.iss)
+
 	if cfg.mail.resend.apiKey == "" {
 		logger.Fatal("RESEND_API_KEY is required")
 	}
@@ -79,10 +87,11 @@ func main() {
 	mailClient := mailer.NewResendMailer(cfg.mail.resend.apiKey, cfg.mail.fromEmail, cfg.mail.sandboxEmail)
 
 	app := &application{
-		config:     cfg,
-		repository: repo,
-		logger:     logger,
-		mailer:     mailClient,
+		config:        cfg,
+		repository:    repo,
+		logger:        logger,
+		mailer:        mailClient,
+		authenticator: jwtAuthenticator,
 	}
 
 	mux := app.mount()
