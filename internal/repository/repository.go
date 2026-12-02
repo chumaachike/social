@@ -21,7 +21,7 @@ type Repository struct {
 		GetByID(context.Context, int64) (Post, error)
 		DeleteByID(context.Context, int64) error
 		UpdateByID(context.Context, *Post) error
-		GetUserFeed(context.Context, string, PaginatedFeedQuery) ([]PostWithMetadata, error)
+		GetUserFeed(context.Context, int64, PaginatedFeedQuery) ([]PostWithMetadata, error)
 	}
 
 	User interface {

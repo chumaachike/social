@@ -41,7 +41,12 @@ func (app *application) getUserFeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	feed, err := app.repository.Post.GetUserFeed(ctx, "1", fq)
+	user, ok := getAuthenticatedUserFromContext(r)
+	if !ok {
+		app.unauthorizedResponse(w, r, err)
+		return
+	}
+	feed, err := app.repository.Post.GetUserFeed(ctx, user.ID, fq)
 	if err != nil {
 		app.internalServerError(w, r, err)
 		return

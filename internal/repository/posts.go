@@ -32,11 +32,7 @@ type PostRepository struct {
 	db *sql.DB
 }
 
-func (r *PostRepository) GetUserFeed(
-	ctx context.Context,
-	userID string,
-	fq PaginatedFeedQuery,
-) ([]PostWithMetadata, error) {
+func (r *PostRepository) GetUserFeed(ctx context.Context, userID int64, fq PaginatedFeedQuery) ([]PostWithMetadata, error) {
 
 	sort := strings.ToUpper(fq.Sort)
 
