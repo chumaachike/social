@@ -99,15 +99,27 @@ func (app *application) BasicAuthMiddleware() func(http.Handler) http.Handler {
 
 func (app *application) checkPostOwnership(role string, next http.HandlerFunc) http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, _ := getAuthenticatedUserFromContext(r)
-		post, _ := getPostFromCtx(r)
+		user, ok := getAuthenticatedUserFromContext(r)
+		if !ok || user == nil {
+			app.unauthorizedResponse(w, r,
+				fmt.Errorf("invalid user authentication"))
+			return
+		}
 
+		post, ok := getPostFromCtx(r)
+		if !ok {
+			app.badRequestResponse(w, r,
+				fmt.Errorf("post not found"))
+			return
+		}
+
+		// Post owners can access their own posts.
 		if post.UserID == user.ID {
 			next.ServeHTTP(w, r)
 			return
 		}
 
-		// role precedence check
+		// Check whether the user has sufficient privileges.
 		allowed, err := app.checkRolePrecedence(r.Context(), user, role)
 		if err != nil {
 			app.internalServerError(w, r, err)
@@ -115,12 +127,11 @@ func (app *application) checkPostOwnership(role string, next http.HandlerFunc) h
 		}
 
 		if !allowed {
-			app.forbiddenResponse(w, r, err)
+			app.forbiddenResponse(w, r, fmt.Errorf("insufficient permissions"))
 			return
 		}
 
 		next.ServeHTTP(w, r)
-
 	})
 }
 
