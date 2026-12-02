@@ -19,6 +19,7 @@ type RegisterUserPayload struct {
 	Email    string `json:"email" validate:"required,email,max=255"`
 	Username string `json:"username" validate:"required,alphanum,min=3,max=30"`
 	Password string `json:"password" validate:"required,min=8,max=72"`
+	RoleID   int64  `json:"role_id" validate:"required,gte=1,lte=3"`
 }
 
 type RegisterUserResponse struct {
@@ -66,6 +67,7 @@ func (app *application) registerUserHandler(w http.ResponseWriter, r *http.Reque
 	user := &repository.User{
 		Username: payload.Username,
 		Email:    payload.Email,
+		RoleID:   payload.RoleID,
 	}
 
 	if err := user.Password.Set(payload.Password); err != nil {
