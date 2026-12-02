@@ -9,50 +9,58 @@ import (
 	"strings"
 
 	"github.com/chumaachike/social/internal/repository"
-	"github.com/golang-jwt/jwt/v5"
 )
 
 func (app *application) AuthTokenMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authHeader := r.Header.Get("Authorization")
-		fmt.Print(authHeader)
+
 		if authHeader == "" {
-			app.unauthorizedResponse(w, r, fmt.Errorf("authorization header is missing"))
+			app.unauthorizedResponse(w, r,
+				fmt.Errorf("authorization header is missing"))
 			return
 		}
 
-		parts := strings.Split(authHeader, " ")
+		parts := strings.Fields(authHeader)
 
-		if len(parts) != 2 || parts[0] != "Bearer" {
-			app.unauthorizedResponse(w, r, fmt.Errorf("authorization header is malformed"))
+		if len(parts) != 2 ||
+			!strings.EqualFold(parts[0], "Bearer") {
+			app.unauthorizedResponse(w, r,
+				fmt.Errorf("authorization header is malformed"))
 			return
 		}
 
 		token := parts[1]
 
 		jwtToken, err := app.authenticator.ValidateToken(token)
-		if err != nil {
+		if err != nil || jwtToken == nil || !jwtToken.Valid {
 			app.unauthorizedResponse(w, r, err)
+			return
 		}
 
-		claims, _ := jwtToken.Claims.(jwt.MapClaims)
-
-		userID, err := strconv.ParseInt(fmt.Sprintf("%.f", claims["sub"]), 10, 64)
+		subject, err := jwtToken.Claims.GetSubject()
 		if err != nil {
 			app.unauthorizedResponse(w, r, err)
 			return
 		}
 
+		userID, err := strconv.ParseInt(subject, 10, 64)
+		if err != nil || userID <= 0 {
+			app.unauthorizedResponse(w, r, err)
+			return
+		}
+
 		ctx := r.Context()
-		user, err := app.repository.Post.GetByID(ctx, userID)
+
+		user, err := app.repository.User.GetByID(ctx, userID)
 		if err != nil {
 			app.unauthorizedResponse(w, r, err)
 			return
 		}
 
 		ctx = context.WithValue(ctx, authUserCtx, user)
-		next.ServeHTTP(w, r.WithContext(ctx))
 
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
@@ -100,7 +108,7 @@ func (app *application) checkPostOwnership(role string, next http.HandlerFunc) h
 		}
 
 		// role precedence check
-		allowed, err := app.checkRolePrecedence(r.Context(), &user, role)
+		allowed, err := app.checkRolePrecedence(r.Context(), user, role)
 		if err != nil {
 			app.internalServerError(w, r, err)
 			return
@@ -108,6 +116,7 @@ func (app *application) checkPostOwnership(role string, next http.HandlerFunc) h
 
 		if !allowed {
 			app.forbiddenResponse(w, r, err)
+			return
 		}
 
 		next.ServeHTTP(w, r)

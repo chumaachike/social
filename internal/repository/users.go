@@ -70,12 +70,24 @@ func (r *UserRepository) Create(ctx context.Context, tx *sql.Tx, user *User) err
 	return nil
 }
 
-func (r UserRepository) GetUser(ctx context.Context, userID int64) (User, error) {
+func (r UserRepository) GetByID(ctx context.Context, userID int64) (*User, error) {
 	query := `
-		SELECT users.id, username, email, roles.* FROM users JOIN roles ON (users.role_id = role.id) WHERE users.id = $1
-	`
+        SELECT
+            u.id,
+            u.username,
+            u.email,
+            r.id,
+            r.name,
+            r.level,
+            r.description
+        FROM users u
+        INNER JOIN roles r ON u.role_id = r.id
+        WHERE u.id = $1
+    `
+
 	var user User
-	if err := r.db.QueryRowContext(
+
+	err := r.db.QueryRowContext(
 		ctx,
 		query,
 		userID,
@@ -87,15 +99,20 @@ func (r UserRepository) GetUser(ctx context.Context, userID int64) (User, error)
 		&user.Role.Name,
 		&user.Role.Level,
 		&user.Role.Description,
-	); err != nil {
+	)
+
+	if err != nil {
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
-			return User{}, ErrNotFound
+			return nil, ErrNotFound
 		default:
-			return User{}, fmt.Errorf("failed to get User by id: %w", err)
+			return nil, fmt.Errorf(
+				"failed to get user by id: %w", err,
+			)
 		}
 	}
-	return user, nil
+
+	return &user, nil
 }
 
 func (r *UserRepository) CreateAndInvite(ctx context.Context, user *User, token string, invitationExp time.Duration) error {

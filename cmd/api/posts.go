@@ -41,10 +41,19 @@ const postCtxKey contextKey = "post"
 //	@Security		ApiKeyAuth
 //	@Success		201	{object}	repository.Post
 //	@Failure		400	{object}	ErrorResponse
+//	@Failure		401	{object}	ErrorResponse
 //	@Failure		500	{object}	ErrorResponse
 //	@Router			/posts [post]
 func (app *application) createPost(w http.ResponseWriter, r *http.Request) {
+	user, ok := getAuthenticatedUserFromContext(r)
+	if !ok {
+		app.unauthorizedResponse(w, r,
+			fmt.Errorf("you are not authorized to create post"))
+		return
+	}
+
 	var payload CreatePostPayload
+
 	if err := readJSON(w, r, &payload); err != nil {
 		app.badRequestResponse(w, r, err)
 		return
@@ -55,17 +64,13 @@ func (app *application) createPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, ok := getAuthenticatedUserFromContext(r)
-	if !ok {
-		app.unauthorizedResponse(w, r, fmt.Errorf("you are not authorized to create post"))
-	}
-
 	post := &repository.Post{
 		Title:   payload.Title,
 		Content: payload.Content,
 		Tags:    payload.Tags,
 		UserID:  user.ID,
 	}
+
 	ctx := r.Context()
 
 	if err := app.repository.Post.Create(ctx, post); err != nil {

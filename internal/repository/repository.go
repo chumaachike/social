@@ -26,7 +26,7 @@ type Repository struct {
 
 	User interface {
 		Create(context.Context, *sql.Tx, *User) error
-		GetUser(context.Context, int64) (User, error)
+		GetByID(context.Context, int64) (*User, error)
 		CreateAndInvite(context.Context, *User, string, time.Duration) error
 		Activate(context.Context, string) error
 		DeleteUserAndInvite(context.Context, int64) error

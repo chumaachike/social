@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/chumaachike/social/internal/mailer"
@@ -187,7 +188,7 @@ func (app *application) createToken(w http.ResponseWriter, r *http.Request) {
 
 	// Validate token
 	claims := jwt.MapClaims{
-		"sub": user.ID,
+		"sub": strconv.FormatInt(user.ID, 10),
 		"exp": time.Now().Add(app.config.auth.token.exp).Unix(),
 		"iat": time.Now().Unix(),
 		"nbf": time.Now().Unix(),

@@ -85,13 +85,12 @@ func (app *application) getUser(w http.ResponseWriter, r *http.Request) {
 //	@Accept			json
 //	@Produce		json
 //	@Security		ApiKeyAuth
-//	@Param			payload	body	FollowUser	true	"User to follow"
-//	@Success		204		"No Content"
-//	@Failure		400		{object}	ErrorResponse
-//	@Failure		401		{object}	ErrorResponse
-//	@Failure		409		{object}	ErrorResponse
-//	@Failure		404		{object}	ErrorResponse
-//	@Failure		500		{object}	ErrorResponse
+//	@Success		204	"No Content"
+//	@Failure		400	{object}	ErrorResponse
+//	@Failure		401	{object}	ErrorResponse
+//	@Failure		409	{object}	ErrorResponse
+//	@Failure		404	{object}	ErrorResponse
+//	@Failure		500	{object}	ErrorResponse
 //	@Security		ApiKeyAuth
 //	@Router			/users/follow [post]
 func (app *application) followUser(w http.ResponseWriter, r *http.Request) {
@@ -137,7 +136,6 @@ func (app *application) followUser(w http.ResponseWriter, r *http.Request) {
 //	@Tags			users
 //	@Accept			json
 //	@Produce		json
-//	@Param			payload	body	FollowUser	true	"User to unfollow"
 //	@Security		ApiKeyAuth
 //	@Success		204	"No Content"
 //	@Failure		400	{object}	ErrorResponse
@@ -183,7 +181,7 @@ func (app *application) userContextMiddleware(next http.Handler) http.Handler {
 
 		ctx := r.Context()
 
-		user, err := app.repository.User.GetUser(ctx, id)
+		user, err := app.repository.User.GetByID(ctx, id)
 
 		if err != nil {
 			switch {
@@ -201,12 +199,12 @@ func (app *application) userContextMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func getUserFromContext(r *http.Request) (repository.User, bool) {
-	user, ok := r.Context().Value(userCtx).(repository.User)
-	return user, ok
+func getUserFromContext(r *http.Request) (*repository.User, bool) {
+	user, ok := r.Context().Value(userCtx).(*repository.User)
+	return user, ok && user != nil
 }
 
-func getAuthenticatedUserFromContext(r *http.Request) (repository.User, bool) {
-	user, ok := r.Context().Value(authUserCtx).(repository.User)
-	return user, ok
+func getAuthenticatedUserFromContext(r *http.Request) (*repository.User, bool) {
+	user, ok := r.Context().Value(authUserCtx).(*repository.User)
+	return user, ok && user != nil
 }
