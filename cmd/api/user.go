@@ -63,7 +63,7 @@ func (app *application) activateUserHandler(w http.ResponseWriter, r *http.Reque
 //	@Failure		500	{object}	ErrorResponse
 //	@Security		ApiKeyAuth
 //	@Router			/users/{userID} [get]
-func (app *application) getUser(w http.ResponseWriter, r *http.Request) {
+func (app *application) getUserProfile(w http.ResponseWriter, r *http.Request) {
 	user, ok := getUserFromContext(r)
 	if !ok {
 		app.internalServerError(w, r, errors.New("requested user missing from context"))

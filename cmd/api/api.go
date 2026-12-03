@@ -108,7 +108,7 @@ func (app *application) mount() http.Handler {
 			r.Route("/{userID}", func(r chi.Router) {
 				r.Use(app.userContextMiddleware)
 				r.Use(app.AuthTokenMiddleware)
-				r.Get("/", app.getUser)
+				r.Get("/", app.getUserProfile)
 				r.Put("/follow", app.followUser)
 				r.Put("/unfollow", app.unfollowUser)
 			})

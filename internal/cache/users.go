@@ -3,6 +3,7 @@ package cache
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -20,7 +21,12 @@ func (s *UserStore) Get(ctx context.Context, userID int64) (*repository.User, er
 	cacheKey := fmt.Sprintf("user-%v", userID)
 	data, err := s.rdb.Get(ctx, cacheKey).Result()
 	if err != nil {
-		return nil, err
+		switch {
+		case errors.Is(redis.Nil, err):
+			return nil, nil
+		default:
+			return nil, err
+		}
 	}
 
 	var user repository.User

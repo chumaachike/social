@@ -8,7 +8,7 @@ import (
 )
 
 type Storage struct {
-	Users interface {
+	User interface {
 		Get(context.Context, int64) (*repository.User, error)
 		Set(context.Context, *repository.User) error
 	}
@@ -16,6 +16,6 @@ type Storage struct {
 
 func NewRedisStorage(rdb *redis.Client) Storage {
 	return Storage{
-		Users: &UserStore{rdb: rdb},
+		User: &UserStore{rdb: rdb},
 	}
 }
