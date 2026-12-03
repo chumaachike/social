@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/chumaachike/social/internal/repository"
 	"github.com/go-redis/redis/v8"
 )
+
+var UserExpTime = time.Minute
 
 type UserStore struct {
 	rdb *redis.Client
@@ -30,6 +33,15 @@ func (s *UserStore) Get(ctx context.Context, userID int64) (*repository.User, er
 	return &user, nil
 }
 
-func (s *UserStore) Set(ctx context.Context, userId int64) error {
+func (s *UserStore) Set(ctx context.Context, user *repository.User) error {
+	if user == nil || user.ID == 0 {
+		return fmt.Errorf("cannot store empty user")
+	}
+	cachekey := fmt.Sprintf("user-%v", user.ID)
 
+	json, err := json.Marshal(user)
+	if err != nil {
+		return err
+	}
+	return s.rdb.SetEX(ctx, cachekey, json, UserExpTime).Err()
 }
