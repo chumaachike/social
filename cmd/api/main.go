@@ -4,10 +4,12 @@ import (
 	"time"
 
 	"github.com/chumaachike/social/internal/auth"
+	"github.com/chumaachike/social/internal/cache"
 	"github.com/chumaachike/social/internal/db"
 	"github.com/chumaachike/social/internal/env"
 	"github.com/chumaachike/social/internal/mailer"
 	"github.com/chumaachike/social/internal/repository"
+	"github.com/go-redis/redis/v8"
 	"go.uber.org/zap"
 )
 
@@ -58,6 +60,11 @@ func main() {
 			maxOpenConns: env.GetInt("DB_MAX_OPEN_CONNS", 30),
 			maxIdleConns: env.GetInt("DB_MAX_IDLE_CONNS", 30),
 			maxIdleTime:  env.GetDuration("DB_MAX_IDLE_TIME", time.Duration(15*time.Minute)),
+		}, redisCfg: redisConfig{
+			addr:    env.GetString("REDIS_ADDR", "localhost:6379"),
+			pw:      env.GetString("REDIS_PW", ""),
+			db:      env.GetInt("REDIS_DB", 0),
+			enabled: env.GetBool("REDIS_ENABLED", false),
 		},
 	}
 
@@ -67,6 +74,13 @@ func main() {
 
 	db, err := db.New(cfg.db.addr, cfg.db.maxOpenConns, cfg.db.maxIdleConns, cfg.db.maxIdleTime)
 
+	// Cache
+	var rdb *redis.Client
+	if cfg.redisCfg.enabled {
+		rdb = cache.NewRedisClient(cfg.redisCfg.addr, cfg.redisCfg.pw, cfg.redisCfg.db)
+		logger.Info("redis cache connection established")
+	}
+
 	if err != nil {
 		logger.Fatal(err)
 	}
@@ -75,6 +89,7 @@ func main() {
 	logger.Info("db connection pool established")
 
 	repo := repository.NewRepository(db)
+	cacheStorage := cache.NewRedisStorage(rdb)
 
 	jwtAuthenticator := auth.NewJWTAuthenticator(cfg.auth.token.secret, cfg.auth.token.iss, cfg.auth.token.iss)
 
@@ -95,6 +110,7 @@ func main() {
 	app := &application{
 		config:        cfg,
 		repository:    repo,
+		cacheStorage:  cacheStorage,
 		logger:        logger,
 		mailer:        mailClient,
 		authenticator: jwtAuthenticator,

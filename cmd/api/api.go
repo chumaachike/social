@@ -6,6 +6,7 @@ import (
 
 	"github.com/chumaachike/social/docs"
 	"github.com/chumaachike/social/internal/auth"
+	"github.com/chumaachike/social/internal/cache"
 	"github.com/chumaachike/social/internal/mailer"
 	"github.com/chumaachike/social/internal/repository"
 	"github.com/go-chi/chi/v5"
@@ -17,6 +18,7 @@ import (
 type application struct {
 	config        config
 	repository    repository.Repository
+	cacheStorage  cache.Storage
 	logger        *zap.SugaredLogger
 	mailer        mailer.Client
 	authenticator auth.Authenticator
@@ -30,6 +32,14 @@ type config struct {
 	mail        mailConfig
 	frontendURL string
 	auth        authConfig
+	redisCfg    redisConfig
+}
+
+type redisConfig struct {
+	addr    string
+	pw      string
+	db      int
+	enabled bool
 }
 
 type authConfig struct {
