@@ -4,11 +4,11 @@ import (
 	"time"
 
 	"github.com/chumaachike/social/internal/auth"
-	"github.com/chumaachike/social/internal/cache"
 	"github.com/chumaachike/social/internal/db"
 	"github.com/chumaachike/social/internal/env"
 	"github.com/chumaachike/social/internal/mailer"
 	"github.com/chumaachike/social/internal/repository"
+	"github.com/chumaachike/social/internal/repository/cache"
 	"github.com/go-redis/redis/v8"
 	"go.uber.org/zap"
 )
