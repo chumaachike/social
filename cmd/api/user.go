@@ -210,6 +210,9 @@ func getAuthenticatedUserFromContext(r *http.Request) (*repository.User, bool) {
 }
 
 func (app *application) getUser(ctx context.Context, userID int64) (*repository.User, error) {
+	if !app.config.redisCfg.enabled {
+		return app.repository.User.GetByID(ctx, userID)
+	}
 	// 1. Attempt to retrieve from cache.
 	user, err := app.cacheStorage.User.Get(ctx, userID)
 
