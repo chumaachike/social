@@ -52,7 +52,7 @@ func (app *application) AuthTokenMiddleware(next http.Handler) http.Handler {
 
 		ctx := r.Context()
 
-		user, err := app.getUser(ctx, userID)
+		user, err := app.repository.User.GetByID(ctx, userID)
 		if err != nil {
 			app.unauthorizedResponse(w, r, err)
 			return
@@ -141,21 +141,4 @@ func (app *application) checkRolePrecedence(ctx context.Context, user *repositor
 		return false, err
 	}
 	return user.Role.Level >= role.Level, nil
-}
-
-func (app *application) getUser(ctx context.Context, userID int64) (*repository.User, error) {
-	user, err := app.cacheStorage.User.Get(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	if user == nil {
-		user, err := app.repository.User.GetByID(ctx, userID)
-		if err != nil {
-			return nil, err
-		}
-		if err := app.cacheStorage.User.Set(ctx, user); err != nil {
-			return nil, err
-		}
-	}
-	return user, err
 }

@@ -32,20 +32,19 @@ const (
 //	@Router			/users/activate/{token} [put]
 func (app *application) activateUserHandler(w http.ResponseWriter, r *http.Request) {
 	token := chi.URLParam(r, "token")
-	err := app.repository.User.Activate(r.Context(), token)
 
+	err := app.repository.User.Activate(r.Context(), token)
 	if err != nil {
-		switch err {
-		case repository.ErrNotFound:
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
 			app.notFoundResponse(w, r, err)
 		default:
 			app.internalServerError(w, r, err)
 		}
 		return
 	}
-	if err := app.jsonResponse(w, http.StatusNoContent, ""); err != nil {
-		app.internalServerError(w, r, err)
-	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // GetUser godoc
@@ -103,6 +102,7 @@ func (app *application) followUser(w http.ResponseWriter, r *http.Request) {
 	followedUser, ok := getUserFromContext(r)
 	if !ok {
 		app.badRequestResponse(w, r, fmt.Errorf("user not found"))
+		return
 	}
 
 	if user.ID == followedUser.ID {
@@ -152,6 +152,7 @@ func (app *application) unfollowUser(w http.ResponseWriter, r *http.Request) {
 	followedUser, ok := getUserFromContext(r)
 	if !ok {
 		app.badRequestResponse(w, r, fmt.Errorf("user not found"))
+		return
 	}
 
 	ctx := r.Context()
@@ -181,8 +182,7 @@ func (app *application) userContextMiddleware(next http.Handler) http.Handler {
 
 		ctx := r.Context()
 
-		user, err := app.repository.User.GetByID(ctx, id)
-
+		user, err := app.getUser(ctx, id)
 		if err != nil {
 			switch {
 			case errors.Is(err, repository.ErrNotFound):
@@ -207,4 +207,25 @@ func getUserFromContext(r *http.Request) (*repository.User, bool) {
 func getAuthenticatedUserFromContext(r *http.Request) (*repository.User, bool) {
 	user, ok := r.Context().Value(authUserCtx).(*repository.User)
 	return user, ok && user != nil
+}
+
+func (app *application) getUser(ctx context.Context, userID int64) (*repository.User, error) {
+	// 1. Attempt to retrieve from cache.
+	user, err := app.cacheStorage.User.Get(ctx, userID)
+
+	if err == nil && user != nil {
+		return user, nil
+	}
+
+	// 2. Fall back to PostgreSQL.
+	user, err = app.repository.User.GetByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := app.cacheStorage.User.Set(ctx, user); err != nil {
+		app.logger.Warnw("could not store user in cache", "user_id", userID, "error", err)
+	}
+
+	return user, nil
 }
