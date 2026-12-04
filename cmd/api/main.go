@@ -69,8 +69,15 @@ func main() {
 	}
 
 	// Logger
-	logger := zap.Must(zap.NewProduction()).Sugar()
+	zapConfig := zap.NewProductionConfig()
+	zapConfig.DisableStacktrace = true
+
+	logger, err := zapConfig.Build()
+	if err != nil {
+		panic(err)
+	}
 	defer logger.Sync()
+	sugar := logger.Sugar()
 
 	db, err := db.New(cfg.db.addr, cfg.db.maxOpenConns, cfg.db.maxIdleConns, cfg.db.maxIdleTime)
 
@@ -82,11 +89,11 @@ func main() {
 	}
 
 	if err != nil {
-		logger.Fatal(err)
+		sugar.Fatal(err)
 	}
 
 	defer db.Close()
-	logger.Info("db connection pool established")
+	sugar.Info("db connection pool established")
 
 	repo := repository.NewRepository(db)
 	cacheStorage := cache.NewRedisStorage(rdb)
@@ -94,15 +101,15 @@ func main() {
 	jwtAuthenticator := auth.NewJWTAuthenticator(cfg.auth.token.secret, cfg.auth.token.iss, cfg.auth.token.iss)
 
 	if cfg.mail.resend.apiKey == "" {
-		logger.Fatal("RESEND_API_KEY is required")
+		sugar.Fatal("RESEND_API_KEY is required")
 	}
 
 	if cfg.env != "production" && cfg.mail.sandboxEmail == "" {
-		logger.Fatal("SANDBOX_EMAIL is required in development")
+		sugar.Fatal("SANDBOX_EMAIL is required in development")
 	}
 
 	if cfg.env == "production" && cfg.mail.fromEmail == "" {
-		logger.Fatal("FROM_EMAIL is required in production")
+		sugar.Fatal("FROM_EMAIL is required in production")
 	}
 
 	mailClient := mailer.NewResendMailer(cfg.mail.resend.apiKey, cfg.mail.fromEmail, cfg.mail.sandboxEmail)
@@ -111,11 +118,11 @@ func main() {
 		config:        cfg,
 		repository:    repo,
 		cacheStorage:  cacheStorage,
-		logger:        logger,
+		logger:        sugar,
 		mailer:        mailClient,
 		authenticator: jwtAuthenticator,
 	}
 
 	mux := app.mount()
-	logger.Fatal(app.run(mux))
+	sugar.Fatal(app.run(mux))
 }
