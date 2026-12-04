@@ -110,7 +110,7 @@ func (app *application) mount() http.Handler {
 				r.Use(app.AuthTokenMiddleware)
 				r.Get("/", app.getUserProfile)
 				r.Put("/follow", app.followUser)
-				r.Put("/unfollow", app.unfollowUser)
+				r.Delete("/unfollow", app.unfollowUser)
 			})
 			r.Group(func(r chi.Router) {
 				r.Use(app.AuthTokenMiddleware)

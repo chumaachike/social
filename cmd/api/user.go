@@ -91,7 +91,7 @@ func (app *application) getUserProfile(w http.ResponseWriter, r *http.Request) {
 //	@Failure		404	{object}	ErrorResponse
 //	@Failure		500	{object}	ErrorResponse
 //	@Security		ApiKeyAuth
-//	@Router			/users/follow [post]
+//	@Router			/users/follow [put]
 func (app *application) followUser(w http.ResponseWriter, r *http.Request) {
 	user, ok := getAuthenticatedUserFromContext(r)
 	if !ok {
@@ -142,7 +142,7 @@ func (app *application) followUser(w http.ResponseWriter, r *http.Request) {
 //	@Failure		401	{object}	ErrorResponse
 //	@Failure		500	{object}	ErrorResponse
 //	@Security		ApiKeyAuth
-//	@Router			/users/unfollow [post]
+//	@Router			/users/unfollow [delete]
 func (app *application) unfollowUser(w http.ResponseWriter, r *http.Request) {
 	user, ok := getAuthenticatedUserFromContext(r)
 	if !ok {
