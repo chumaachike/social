@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -16,25 +17,28 @@ func (app *application) AuthTokenMiddleware(next http.Handler) http.Handler {
 		authHeader := r.Header.Get("Authorization")
 
 		if authHeader == "" {
-			app.unauthorizedResponse(w, r,
-				fmt.Errorf("authorization header is missing"))
+			app.unauthorizedResponse(w, r, fmt.Errorf("authorization header is missing"))
 			return
 		}
 
 		parts := strings.Fields(authHeader)
 
-		if len(parts) != 2 ||
-			!strings.EqualFold(parts[0], "Bearer") {
-			app.unauthorizedResponse(w, r,
-				fmt.Errorf("authorization header is malformed"))
+		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+			app.unauthorizedResponse(w, r, fmt.Errorf("authorization header is malformed"))
 			return
 		}
 
 		token := parts[1]
 
 		jwtToken, err := app.authenticator.ValidateToken(token)
-		if err != nil || jwtToken == nil || !jwtToken.Valid {
+		if err != nil {
 			app.unauthorizedResponse(w, r, err)
+			return
+		}
+
+		if jwtToken == nil || !jwtToken.Valid {
+			app.unauthorizedResponse(w, r,
+				errors.New("invalid token"))
 			return
 		}
 
@@ -46,7 +50,7 @@ func (app *application) AuthTokenMiddleware(next http.Handler) http.Handler {
 
 		userID, err := strconv.ParseInt(subject, 10, 64)
 		if err != nil || userID <= 0 {
-			app.unauthorizedResponse(w, r, err)
+			app.unauthorizedResponse(w, r, errors.New("invalid token subject"))
 			return
 		}
 
@@ -54,7 +58,18 @@ func (app *application) AuthTokenMiddleware(next http.Handler) http.Handler {
 
 		user, err := app.repository.User.GetByID(ctx, userID)
 		if err != nil {
-			app.unauthorizedResponse(w, r, err)
+			switch {
+			case errors.Is(err, repository.ErrNotFound):
+				app.unauthorizedResponse(w, r,
+					errors.New("invalid authentication"))
+			default:
+				app.internalServerError(w, r, err)
+			}
+			return
+		}
+		if user == nil {
+			app.unauthorizedResponse(w, r,
+				errors.New("invalid authentication"))
 			return
 		}
 
