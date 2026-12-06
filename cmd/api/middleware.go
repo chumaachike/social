@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -159,7 +160,12 @@ func (app *application) checkRolePrecedence(ctx context.Context, user *repositor
 
 func (app *application) RateLimiterMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if allow, retryAfter := app.rateLimiter.Allow(r.RemoteAddr); !allow {
+		fmt.Println("Rate limiter middleware executed")
+		ip, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			ip = r.RemoteAddr
+		}
+		if allow, retryAfter := app.rateLimiter.Allow(ip); !allow {
 			app.ratelimitexceededresponse(w, r, retryAfter.String())
 			return
 		}

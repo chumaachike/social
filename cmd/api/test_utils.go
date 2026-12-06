@@ -4,8 +4,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/chumaachike/social/internal/auth"
+	"github.com/chumaachike/social/internal/ratelimiter"
 	"github.com/chumaachike/social/internal/repository"
 	"github.com/chumaachike/social/internal/repository/cache"
 	"github.com/go-chi/chi/v5"
@@ -17,6 +19,7 @@ func newTestApplication(t *testing.T) *application {
 	logger := zap.NewNop().Sugar()
 	mockRepository := repository.NewMockRepository()
 	mockCacheStore := cache.NewMockStore()
+	testRateLimiter := ratelimiter.NewFixedWindowLimiter(20, 5*time.Second)
 
 	testAuth := &auth.TestAuthenticator{}
 	return &application{
@@ -24,6 +27,7 @@ func newTestApplication(t *testing.T) *application {
 		repository:    mockRepository,
 		cacheStorage:  mockCacheStore,
 		authenticator: testAuth,
+		rateLimiter:   testRateLimiter,
 	}
 }
 
