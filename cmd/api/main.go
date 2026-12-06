@@ -14,6 +14,7 @@ import (
 	"github.com/chumaachike/social/internal/db"
 	"github.com/chumaachike/social/internal/env"
 	"github.com/chumaachike/social/internal/mailer"
+	"github.com/chumaachike/social/internal/ratelimiter"
 	"github.com/chumaachike/social/internal/repository"
 	"github.com/chumaachike/social/internal/repository/cache"
 	"github.com/go-redis/redis/v8"
@@ -81,7 +82,9 @@ func run() error {
 			maxOpenConns: env.GetInt("DB_MAX_OPEN_CONNS", 30),
 			maxIdleConns: env.GetInt("DB_MAX_IDLE_CONNS", 30),
 			maxIdleTime:  env.GetDuration("DB_MAX_IDLE_TIME", time.Duration(15*time.Minute)),
-		}, redisCfg: redisConfig{
+		},
+
+		redisCfg: redisConfig{
 			addr:    env.GetString("REDIS_ADDR", "localhost:6379"),
 			pw:      env.GetString("REDIS_PW", ""),
 			db:      env.GetInt("REDIS_DB", 0),
@@ -142,6 +145,7 @@ func run() error {
 
 	jwtAuthenticator := auth.NewJWTAuthenticator(cfg.auth.token.secret, cfg.auth.token.iss, cfg.auth.token.iss)
 	mailClient := mailer.NewResendMailer(cfg.mail.resend.apiKey, cfg.mail.fromEmail, cfg.mail.sandboxEmail)
+	fixedWindowRateLimiter := ratelimiter.NewFixedWindowLimiter(20, time.Minute)
 
 	app := &application{
 		config:        cfg,
@@ -150,6 +154,7 @@ func run() error {
 		logger:        sugar,
 		mailer:        mailClient,
 		authenticator: jwtAuthenticator,
+		rateLimiter:   fixedWindowRateLimiter,
 	}
 
 	mux := app.mount()

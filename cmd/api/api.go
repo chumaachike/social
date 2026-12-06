@@ -9,6 +9,7 @@ import (
 	"github.com/chumaachike/social/docs"
 	"github.com/chumaachike/social/internal/auth"
 	"github.com/chumaachike/social/internal/mailer"
+	"github.com/chumaachike/social/internal/ratelimiter"
 	"github.com/chumaachike/social/internal/repository"
 	"github.com/chumaachike/social/internal/repository/cache"
 	"github.com/go-chi/chi/v5"
@@ -24,6 +25,7 @@ type application struct {
 	logger        *zap.SugaredLogger
 	mailer        mailer.Client
 	authenticator auth.Authenticator
+	rateLimiter   ratelimiter.Limiter
 }
 
 type config struct {
@@ -81,12 +83,12 @@ type dbConfig struct {
 func (app *application) mount() http.Handler {
 	r := chi.NewRouter()
 
-	r.Use(middleware.Logger)
 	r.Use(middleware.RequestID)
+	r.Use(middleware.ClientIPFromRemoteAddr)
+	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
-	// Set a timeout value on the request context (ctx), that will signal
-	// through ctx.Done() that the request has time out and further processing should be stopped.
-	r.Use(middleware.Timeout(time.Minute))
+	r.Use(middleware.Timeout(15 * time.Second))
+	r.Use(app.RateLimiterMiddleware)
 
 	r.Route("/v1", func(r chi.Router) {
 		r.With(app.BasicAuthMiddleware()).Get("/health", app.healthCheckHandler)
@@ -136,11 +138,12 @@ func (app *application) run(ctx context.Context, mux http.Handler) error {
 	docs.SwaggerInfo.BasePath = "/v1"
 	docs.SwaggerInfo.Schemes = []string{"http"}
 	srv := &http.Server{
-		Addr:         app.config.addr,
-		Handler:      mux,
-		WriteTimeout: time.Second * 30,
-		ReadTimeout:  time.Second * 10,
-		IdleTimeout:  time.Minute,
+		Addr:              app.config.addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       time.Minute,
 	}
 
 	serveErrors := make(chan error, 1)
@@ -158,7 +161,7 @@ func (app *application) run(ctx context.Context, mux http.Handler) error {
 	case <-ctx.Done():
 		app.logger.Info("shutdown signal recieved")
 
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 
 		defer cancel()
 

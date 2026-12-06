@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"encoding/base64"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net/http"
@@ -80,34 +80,33 @@ func (app *application) AuthTokenMiddleware(next http.Handler) http.Handler {
 }
 
 func (app *application) BasicAuthMiddleware() func(http.Handler) http.Handler {
-	return func(h http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			authHeader := r.Header.Get("Authorization")
-			if authHeader == "" {
-				app.unauthorizedBasicResponse(w, r, fmt.Errorf("authorization header is missing"))
+			username, password, ok := r.BasicAuth()
+
+			if !ok {
+				app.unauthorizedBasicResponse(w, r,
+					errors.New("invalid authorization header"))
 				return
 			}
 
-			parts := strings.Split(authHeader, " ")
-			if len(parts) != 2 || !strings.EqualFold(parts[0], "Basic") {
-				app.unauthorizedBasicResponse(w, r, fmt.Errorf("authorization header is malformed"))
+			usernameMatch := subtle.ConstantTimeCompare(
+				[]byte(username),
+				[]byte(app.config.auth.basic.user),
+			)
+
+			passwordMatch := subtle.ConstantTimeCompare(
+				[]byte(password),
+				[]byte(app.config.auth.basic.password),
+			)
+
+			if usernameMatch&passwordMatch != 1 {
+				app.unauthorizedBasicResponse(w, r,
+					errors.New("invalid credentials"))
 				return
 			}
 
-			decoded, err := base64.StdEncoding.DecodeString(parts[1])
-			if err != nil {
-				app.unauthorizedBasicResponse(w, r, err)
-				return
-			}
-			username := app.config.auth.basic.user
-			pass := app.config.auth.basic.password
-
-			creds := strings.SplitN(string(decoded), ":", 2)
-			if len(creds) != 2 || creds[0] != username || creds[1] != pass {
-				app.unauthorizedBasicResponse(w, r, fmt.Errorf("invalid credentials"))
-				return
-			}
-
+			next.ServeHTTP(w, r)
 		})
 	}
 }
@@ -156,4 +155,15 @@ func (app *application) checkRolePrecedence(ctx context.Context, user *repositor
 		return false, err
 	}
 	return user.Role.Level >= role.Level, nil
+}
+
+func (app *application) RateLimiterMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if allow, retryAfter := app.rateLimiter.Allow(r.RemoteAddr); !allow {
+			app.ratelimitexceededresponse(w, r, retryAfter.String())
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }
