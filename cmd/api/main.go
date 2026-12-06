@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"log"
 	"os"
 	"os/signal"
 	"syscall"
@@ -34,12 +37,20 @@ const version = "0.0.1"
 // @name						Authorization
 // @description				Enter Bearer followed by a space and your JWT token.
 func main() {
+	if err := run(); err != nil {
+		log.Printf("application failed: %v", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	// Add signal aware context
 	ctx, stop := signal.NotifyContext(
 		context.Background(), os.Interrupt, syscall.SIGTERM,
 	)
 	defer stop()
 
+	// Initialize configuration
 	cfg := config{
 		addr:        env.GetString("ADDR", ":8080"),
 		apiURL:      env.GetString("EXTERNAL_URL", "localhost:8080"),
@@ -78,28 +89,40 @@ func main() {
 		},
 	}
 
-	// Logger
+	// Validate configuration
+	if cfg.mail.resend.apiKey == "" {
+		return errors.New("RESEND_API_KEY is required")
+	}
+
+	if cfg.env != "production" && cfg.mail.sandboxEmail == "" {
+		return errors.New("SANDBOX_EMAIL is required in development")
+	}
+
+	if cfg.env == "production" && cfg.mail.fromEmail == "" {
+		return errors.New("FROM_EMAIL is required in production")
+	}
+
+	// Initialize logger
 	zapConfig := zap.NewProductionConfig()
 	zapConfig.DisableStacktrace = true
 
 	logger, err := zapConfig.Build()
 	if err != nil {
-		panic(err)
+		return fmt.Errorf("Initialize logger %w", err)
 	}
 	defer logger.Sync()
 	sugar := logger.Sugar()
 
-	// Database
+	// Database initialization
 	db, err := db.New(cfg.db.addr, cfg.db.maxOpenConns, cfg.db.maxIdleConns, cfg.db.maxIdleTime)
-
 	if err != nil {
-		sugar.Fatal(err)
+		return fmt.Errorf("initialize database: %w", err)
 	}
 
 	defer db.Close()
 	sugar.Info("db connection pool established")
 
-	// Cache
+	// Redis initialization
 	var rdb *redis.Client
 	if cfg.redisCfg.enabled {
 		rdb = cache.NewRedisClient(cfg.redisCfg.addr, cfg.redisCfg.pw, cfg.redisCfg.db)
@@ -107,29 +130,17 @@ func main() {
 		defer rdb.Close()
 		if err := rdb.Ping(ctx).Err(); err != nil {
 			sugar.Errorw("redis connection failed", "error", err)
-			return
+			return err
 		}
 
 		sugar.Info("redis cache connection established")
 	}
 
+	// Application initialization
 	repo := repository.NewRepository(db)
 	cacheStorage := cache.NewRedisStorage(rdb)
 
 	jwtAuthenticator := auth.NewJWTAuthenticator(cfg.auth.token.secret, cfg.auth.token.iss, cfg.auth.token.iss)
-
-	if cfg.mail.resend.apiKey == "" {
-		sugar.Fatal("RESEND_API_KEY is required")
-	}
-
-	if cfg.env != "production" && cfg.mail.sandboxEmail == "" {
-		sugar.Fatal("SANDBOX_EMAIL is required in development")
-	}
-
-	if cfg.env == "production" && cfg.mail.fromEmail == "" {
-		sugar.Fatal("FROM_EMAIL is required in production")
-	}
-
 	mailClient := mailer.NewResendMailer(cfg.mail.resend.apiKey, cfg.mail.fromEmail, cfg.mail.sandboxEmail)
 
 	app := &application{
@@ -143,7 +154,8 @@ func main() {
 
 	mux := app.mount()
 	if err := app.run(ctx, mux); err != nil {
-		sugar.Errorw("server terminated with error", "error", err)
-		return
+		return fmt.Errorf("run HTTP server: %w", err)
 	}
+	return nil
+
 }
