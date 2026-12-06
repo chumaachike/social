@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -127,7 +129,7 @@ func (app *application) mount() http.Handler {
 	return r
 }
 
-func (app *application) run(mux http.Handler) error {
+func (app *application) run(ctx context.Context, mux http.Handler) error {
 	// Docs
 	docs.SwaggerInfo.Version = version
 	docs.SwaggerInfo.Host = app.config.apiURL
@@ -141,7 +143,36 @@ func (app *application) run(mux http.Handler) error {
 		IdleTimeout:  time.Minute,
 	}
 
-	app.logger.Infow("Server starting", "addr", app.config.addr, "env", app.config.env)
+	serveErrors := make(chan error, 1)
+	go func() {
+		app.logger.Infow("Server starting", "addr", app.config.addr, "env", app.config.env)
+		serveErrors <- srv.ListenAndServe()
+	}()
 
-	return srv.ListenAndServe()
+	select {
+	case err := <-serveErrors:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	case <-ctx.Done():
+		app.logger.Info("shutdown signal recieved")
+
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+
+		defer cancel()
+
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			app.logger.Errorw(
+				"graceful shutdown failed",
+				"error", err,
+			)
+
+			return errors.Join(err, srv.Close())
+		}
+		app.logger.Info("server stopped gracefully")
+		return nil
+
+	}
+
 }

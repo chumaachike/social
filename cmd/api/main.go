@@ -1,6 +1,10 @@
 package main
 
 import (
+	"context"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/chumaachike/social/internal/auth"
@@ -30,6 +34,12 @@ const version = "0.0.1"
 // @name						Authorization
 // @description				Enter Bearer followed by a space and your JWT token.
 func main() {
+	// Add signal aware context
+	ctx, stop := signal.NotifyContext(
+		context.Background(), os.Interrupt, syscall.SIGTERM,
+	)
+	defer stop()
+
 	cfg := config{
 		addr:        env.GetString("ADDR", ":8080"),
 		apiURL:      env.GetString("EXTERNAL_URL", "localhost:8080"),
@@ -79,14 +89,8 @@ func main() {
 	defer logger.Sync()
 	sugar := logger.Sugar()
 
+	// Database
 	db, err := db.New(cfg.db.addr, cfg.db.maxOpenConns, cfg.db.maxIdleConns, cfg.db.maxIdleTime)
-
-	// Cache
-	var rdb *redis.Client
-	if cfg.redisCfg.enabled {
-		rdb = cache.NewRedisClient(cfg.redisCfg.addr, cfg.redisCfg.pw, cfg.redisCfg.db)
-		logger.Info("redis cache connection established")
-	}
 
 	if err != nil {
 		sugar.Fatal(err)
@@ -94,6 +98,20 @@ func main() {
 
 	defer db.Close()
 	sugar.Info("db connection pool established")
+
+	// Cache
+	var rdb *redis.Client
+	if cfg.redisCfg.enabled {
+		rdb = cache.NewRedisClient(cfg.redisCfg.addr, cfg.redisCfg.pw, cfg.redisCfg.db)
+
+		defer rdb.Close()
+		if err := rdb.Ping(ctx).Err(); err != nil {
+			sugar.Errorw("redis connection failed", "error", err)
+			return
+		}
+
+		sugar.Info("redis cache connection established")
+	}
 
 	repo := repository.NewRepository(db)
 	cacheStorage := cache.NewRedisStorage(rdb)
@@ -124,5 +142,8 @@ func main() {
 	}
 
 	mux := app.mount()
-	sugar.Fatal(app.run(mux))
+	if err := app.run(ctx, mux); err != nil {
+		sugar.Errorw("server terminated with error", "error", err)
+		return
+	}
 }
