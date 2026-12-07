@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"expvar"
 	"fmt"
 	"log"
 	"os"
@@ -156,6 +157,8 @@ func run() error {
 		authenticator: jwtAuthenticator,
 		rateLimiter:   fixedWindowRateLimiter,
 	}
+
+	expvar.NewString("version").Set(version)
 
 	mux := app.mount()
 	if err := app.run(ctx, mux); err != nil {

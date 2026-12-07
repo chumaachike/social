@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"expvar"
+	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -92,7 +95,7 @@ func (app *application) mount() http.Handler {
 
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/health", app.healthCheckHandler)
-
+		r.Get("/debug/vars", expvar.Handler().ServeHTTP)
 		r.Get("/swagger/*", httpSwagger.Handler(
 			httpSwagger.URL("/v1/swagger/doc.json"),
 		))
@@ -127,6 +130,19 @@ func (app *application) mount() http.Handler {
 			r.Post("/token", app.createToken)
 		})
 	})
+	err := chi.Walk(r, func(
+		method string,
+		route string,
+		handler http.Handler,
+		middlewares ...func(http.Handler) http.Handler,
+	) error {
+		fmt.Printf("%s %s\n", method, route)
+		return nil
+	})
+
+	if err != nil {
+		log.Println(err)
+	}
 
 	return r
 }
