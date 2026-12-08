@@ -24,20 +24,29 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Display Go version
+        run: go version
+
+      - name: Install Swagger CLI
+        run: go install github.com/swaggo/swag/cmd/swag@v1.16.6
+
+      - name: Generate Swagger documentation
+        run: swag init -g cmd/api/api.go
+
       - name: Verify dependencies
         run: go mod verify
 
       - name: Build
-        run: go build -v ./...
+        run: go build ./...
 
       - name: Run go vet
         run: go vet ./...
 
-      - name: Install staticcheck
-        run: go install honnef.co/go/tools/cmd/staticcheck@2024.1.1
-
       - name: Run staticcheck
-        run: staticcheck ./...
+        uses: dominikh/staticcheck-action@v1
+        with:
+          version: "latest"
+          install-go: false
 
       - name: Run tests
         run: go test -v -race ./...
