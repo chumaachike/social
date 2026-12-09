@@ -112,7 +112,7 @@ func run() error {
 
 	logger, err := zapConfig.Build()
 	if err != nil {
-		return fmt.Errorf("Initialize logger %w", err)
+		return fmt.Errorf("initialize logger %w", err)
 	}
 	defer logger.Sync()
 	sugar := logger.Sugar()
